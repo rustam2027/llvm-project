@@ -70,10 +70,13 @@ lpad:
 ; CHECK-NEXT:    .byte {{[0-9]+}}
 ; The base live set has exactly one slot: the one the relocates read.
 ; CHECK-NEXT:    .byte 1
+; No direct slots in the base live set.
+; CHECK-NEXT:    .byte 0
 ; Exactly one call site, addressed relative to _thrower.
 ; CHECK-NEXT:    .byte 1
 ; CHECK-NEXT:    .uleb128 [[RA]]-_thrower
 ; Delta index zero.
 ; CHECK-NEXT:    .byte 0
 ; Empty delta: the call's live set equals the base live set.
+; CHECK-NEXT:    .byte 0
 ; CHECK-NEXT:    .byte 0
