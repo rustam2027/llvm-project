@@ -1,10 +1,9 @@
 ; REQUIRES: aarch64-registered-target
 
-; The runtime finds the frames of Kotlin functions by following the chain of
-; frame records ([saved fp, return address] at fp), and reads the GC roots at
-; offsets from the frame pointer. So every function of the "kotlin-native"
-; strategy must have a frame record and must keep sp - fp constant. The
-; function attributes of the producer do not matter.
+; The runtime follows frame records ([saved fp, return address] at fp) and
+; reads GC roots at offsets from the frame pointer. Functions using the
+; "kotlin-native" GC strategy must have a frame record and keep sp - fp
+; constant regardless of their function attributes.
 
 ; RUN: rm -rf %t && split-file %s %t
 ; RUN: llc -mtriple=aarch64-unknown-linux-gnu -O2 %t/frame-record.ll -o - | FileCheck %t/frame-record.ll

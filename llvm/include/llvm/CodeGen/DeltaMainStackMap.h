@@ -12,10 +12,8 @@
 // call site, only the symmetric difference of its stack-slot set against that
 // base state.
 //
-// This format is emitted by KotlinNativeGCPrinter (registered for the
-// "kotlin-native" GC strategy, see llvm/lib/IR/BuiltinGCs.cpp) via
-// DeltaMainStackMapEncoder, and consumed by the Kotlin/Native runtime GC
-// (kotlin-native/runtime/src/gc/common/cpp/stackmap/DeltaMainStackMap.*).
+// KotlinNativeGCPrinter emits this format for the "kotlin-native" GC
+// strategy. The Kotlin/Native runtime reads it.
 //
 //===----------------------------------------------------------------------===//
 
@@ -47,8 +45,11 @@ struct State {
   /// Expression for this call site's offset from the function's start.
   const MCExpr *Pc = nullptr;
 
-  /// Live stack slots holding GC roots.
-  std::vector<Location> StackSlots;
+  /// Live stack slots holding a pointer to GC roots.
+  std::vector<Location> IndirectSlots;
+
+  /// Addresses of stack objects, not of slots holding references.
+  std::vector<Location> DirectSlots;
 };
 
 /// All States recorded for one function, before delta-compression.
@@ -67,29 +68,32 @@ struct FunctionState {
   void assignSlotIndices(int64_t FPtoSPDelta);
 };
 
-/// Only stack-slot liveness is tracked; callee-saved-register liveness and
-/// derived-pointer/relocation links are not represented (see State/Delta
-/// below). Kotlin/Native forces GC pointers out of registers across
-/// statepoints and does not use a moving GC. Derived-pointer tracking must be
-/// added before using this format with a compacting GC.
+/// Liveness is tracked for indirect and direct stack slots; callee-saved
+/// registers and derived-pointer/relocation links are not represented.
+/// Kotlin/Native forces GC pointers out of registers across statepoints and
+/// does not use a moving GC. Derived-pointer tracking must be added before
+/// using this format with a compacting GC.
 ///
 /// The live-location set of one call site, encoded relative to its
 /// function's base state. Bit positions are produced by
 /// DeltaMainStackMapEncoder::enumerate().
 struct Delta {
-  BitVector StackSlots;
+  BitVector IndirectSlots;
+  BitVector DirectSlots;
 
   Delta() = default;
 
   friend bool operator==(const Delta &LHS, const Delta &RHS) {
-    return std::tie(LHS.StackSlots) == std::tie(RHS.StackSlots);
+    return std::tie(LHS.IndirectSlots, LHS.DirectSlots) ==
+           std::tie(RHS.IndirectSlots, RHS.DirectSlots);
   }
 
   friend bool operator<(const Delta &LHS, const Delta &RHS) {
-    return std::tie(LHS.StackSlots) < std::tie(RHS.StackSlots);
+    return std::tie(LHS.IndirectSlots, LHS.DirectSlots) <
+           std::tie(RHS.IndirectSlots, RHS.DirectSlots);
   }
 
-  /// Serialize this Delta as a ULEB128-encoded stack-slot bit vector.
+  /// Serialize two ULEB128 bit vectors, indirect slots then direct slots.
   void emit(MCStreamer &OS) const;
 };
 

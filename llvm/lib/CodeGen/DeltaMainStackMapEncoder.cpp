@@ -26,7 +26,7 @@ using namespace llvm::deltamain;
 using Location = StackMaps::Location;
 
 //===----------------------------------------------------------------------===//
-// Collecting base GC locations from a flattened CallsiteInfo.
+// Recovering base/derived-pointer structure from a flattened CallsiteInfo.
 //===----------------------------------------------------------------------===//
 
 std::set<deltamain::Location> DeltaMainStackMapEncoder::collectBases(
@@ -62,7 +62,7 @@ std::set<deltamain::Location> DeltaMainStackMapEncoder::collectBases(
         "delta-main: base/derived GC pointers must come in pairs");
 
   auto IsTrackable = [](const Location &Loc) {
-    return Loc.Type == Location::Indirect || Loc.Type == Location::Register;
+    return Loc.Type == Location::Indirect || Loc.Type == Location::Direct;
   };
 
   for (size_t I = RefPairsBegin; I < RefPairsEnd; I += 2) {
@@ -111,7 +111,7 @@ std::set<deltamain::Location> DeltaMainStackMapEncoder::collectBases(
     if (!IsTrackable(Base) || !IsTrackable(Derived))
       report_fatal_error(
           "delta-main: unsupported location kind in a base/derived GC "
-          "pointer pair (expected a callee-saved register or an indirect "
+          "pointer pair (expected an indirect or a direct "
           "stack slot)");
 
     Bases.insert(Base);
@@ -119,7 +119,7 @@ std::set<deltamain::Location> DeltaMainStackMapEncoder::collectBases(
 
   // Alloca roots are always their own base, with no separate derived
   // pointer, and (unlike the pairs above) are not restricted to
-  // Indirect/Register -- gc.statepoint alloca operands are typically
+  // Indirect/Direct -- gc.statepoint alloca operands are typically
   // Location::Direct (a frame address, not a loaded value).
   for (size_t I = RefPairsEnd; I < Locs.size(); ++I)
     Bases.insert(Locs[I]);
@@ -132,10 +132,11 @@ void DeltaMainStackMapEncoder::populateState(
   for (const Location &Loc : Bases) {
     switch (Loc.Type) {
     case Location::Direct:
-      report_fatal_error("delta-main: found a direct-typed GC root, but "
-                         "directs-in-stackmap are not supported");
+      St.DirectSlots.push_back(Loc);
+      break;
+
     case Location::Indirect:
-      St.StackSlots.push_back(Loc);
+      St.IndirectSlots.push_back(Loc);
       break;
 
     case Location::Register:
@@ -186,7 +187,7 @@ void FunctionState::assignSlotIndices(int64_t FPtoSPDelta) {
   };
 
   auto LocationConverter = [FPtoSPDelta](Location &Loc) {
-    if (Loc.Type != StackMaps::Location::Indirect) {
+    if (Loc.Type == StackMaps::Location::Register) {
       return;
     }
 
@@ -201,7 +202,12 @@ void FunctionState::assignSlotIndices(int64_t FPtoSPDelta) {
   };
 
   for (State &St : States) {
-    for (Location &Slot : St.StackSlots) {
+    for (Location &Slot : St.IndirectSlots) {
+      LocationConverter(Slot);
+      NoteOffset(Slot);
+    }
+
+    for (Location &Slot : St.DirectSlots) {
       LocationConverter(Slot);
       NoteOffset(Slot);
     }
@@ -228,7 +234,10 @@ void FunctionState::assignSlotIndices(int64_t FPtoSPDelta) {
   };
 
   for (State &St : States) {
-    for (Location &Slot : St.StackSlots)
+    for (Location &Slot : St.IndirectSlots)
+      AssignIndex(Slot);
+
+    for (Location &Slot : St.DirectSlots)
       AssignIndex(Slot);
   }
 }
@@ -245,7 +254,8 @@ int64_t DeltaMainStackMapEncoder::enumerate(const Location &Loc) const {
 
   case Location::Register:
     llvm_unreachable("enumerate: register-typed GC roots are not supported "
-                     "(see DeltaMainStackMapEncoder::populateState)");
+                     "by this port (see "
+                     "DeltaMainStackMapEncoder::populateState)");
 
   default:
     llvm_unreachable("enumerate: unsupported Location type");
@@ -271,7 +281,8 @@ DeltaMainStackMapEncoder::getLocationMask(ArrayRef<Location> Locs) const {
 
 Delta DeltaMainStackMapEncoder::computeDelta(const State &St) const {
   Delta D;
-  D.StackSlots = getLocationMask(St.StackSlots);
+  D.IndirectSlots = getLocationMask(St.IndirectSlots);
+  D.DirectSlots = getLocationMask(St.DirectSlots);
   return D;
 }
 
@@ -281,8 +292,11 @@ Delta DeltaMainStackMapEncoder::computeDelta(const State &Base,
   Delta OtherDelta = computeDelta(Other);
 
   Delta D;
-  D.StackSlots = BaseDelta.StackSlots;
-  D.StackSlots ^= OtherDelta.StackSlots;
+  D.IndirectSlots = BaseDelta.IndirectSlots;
+  D.IndirectSlots ^= OtherDelta.IndirectSlots;
+
+  D.DirectSlots = BaseDelta.DirectSlots;
+  D.DirectSlots ^= OtherDelta.DirectSlots;
 
   return D;
 }

@@ -1,8 +1,7 @@
 ; RUN: opt < %s -S -passes=rewrite-statepoints-for-gc | FileCheck %s
 
-; The "kotlin-native" strategy manages exactly the pointers in address space 1
-; (the Kotlin object heap). Pointers of every other address space are plain
-; native memory: they are never put into gc-live and never relocated.
+; The "kotlin-native" strategy only adds pointers in address space 1 to
+; gc-live and only relocates pointers in that address space.
 
 declare void @foo()
 

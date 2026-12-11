@@ -49,6 +49,8 @@ define void @kn(ptr addrspace(1) %a, ptr addrspace(1) %b) gc "kotlin-native" {
 ; CHECK-NEXT: .byte {{[0-9]+}}
 ; the base set is the live set of the first call: two slots
 ; CHECK-NEXT: .byte 3
+; No direct slots in the base live set.
+; CHECK-NEXT: .byte 0
 ; two calls, and both offsets are relative to "kn": the call site of "other"
 ; is not reused
 ; CHECK-NEXT: .byte 2
@@ -59,7 +61,9 @@ define void @kn(ptr addrspace(1) %a, ptr addrspace(1) %b) gc "kotlin-native" {
 ; two deltas: empty for the first call; for the second call one slot is dropped
 ; (which one depends on the slot assignment: bit 0 or bit 1)
 ; CHECK-NEXT: .byte 0
+; CHECK-NEXT: .byte 0
 ; CHECK-NEXT: .byte {{1|2}}
+; CHECK-NEXT: .byte 0
 ; CHECK-NOT:  .Lstackmap_delta_main_start._other
 ; The standard stack map still describes the module, with both functions and
 ; all three call sites.
@@ -101,8 +105,10 @@ define void @other(ptr addrspace(1) %a) gc "statepoint-example" {
 ; CHECK-NEXT: .byte {{[0-9]+}}
 ; CHECK-NEXT: .byte {{[0-9]+}}
 ; CHECK-NEXT: .byte 1
+; CHECK-NEXT: .byte 0
 ; CHECK-NEXT: .byte 1
 ; CHECK-NEXT: .uleb128 Ltmp{{[0-9]+}}-_kn
+; CHECK-NEXT: .byte 0
 ; CHECK-NEXT: .byte 0
 ; CHECK-NEXT: .byte 0
 ; CHECK-NOT:  .Lstackmap_delta_main_start._other
