@@ -1,12 +1,9 @@
 ; RUN: opt < %s -S -passes=rewrite-statepoints-for-gc,verify | FileCheck %s
 
-; On the exceptional path of an invoke statepoint there is no real statepoint
-; token, so the landingpad stands in for it.
-;  * A `landingpad token` (the upstream convention) is passed to
-;    llvm.experimental.gc.relocate directly.
-;  * A landingpad with a fixed non-token type (the `{ ptr, i32 }` that
-;    Kotlin/Native emits) cannot be, so its i32 selector is passed to
-;    llvm.experimental.kn.gc.relocate instead.
+; The unwind edge of an invoke statepoint has no statepoint token.
+; llvm.experimental.gc.relocate takes a token-typed landingpad in its place.
+; For a { ptr, i32 } landingpad, llvm.experimental.kn.gc.relocate takes the
+; i32 selector instead.
 
 declare void @foo()
 declare i32 @personality()

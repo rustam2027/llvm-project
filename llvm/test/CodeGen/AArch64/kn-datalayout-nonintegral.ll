@@ -1,8 +1,7 @@
 ; REQUIRES: aarch64-registered-target
 
-; Address space 1 is the Kotlin object heap of the "kotlin-native" GC strategy. The
-; 64-bit Mach-O AArch64 data layout declares it non-integral, so passes do not
-; convert pointers of this address space to integers and back.
+; The Kotlin/Native GC strategy uses address space 1 for managed pointers.
+; The 64-bit Mach-O AArch64 data layout marks it non-integral.
 
 ; The layout comes from the target machine when the module has none.
 ; RUN: opt -mtriple=arm64-apple-macosx -passes=verify -S < %s | FileCheck %s --check-prefix=MACHO

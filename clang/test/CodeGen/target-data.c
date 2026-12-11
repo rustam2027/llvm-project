@@ -195,8 +195,8 @@
 // RUN: FileCheck %s -check-prefix=AARCH64-WIN32-MACHO
 // AARCH64-WIN32-MACHO: target datalayout = "e-m:o-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-n32:64-S128-Fn32-ni:1"
 
-// Address space 1 of the 64-bit Mach-O AArch64 targets is non-integral: it holds the pointers that the
-// Kotlin/Native garbage collector tracks.
+// The Kotlin/Native GC strategy uses address space 1 for managed pointers.
+// The 64-bit Mach-O AArch64 data layout marks it non-integral.
 // RUN: %clang_cc1 -triple arm64-apple-macosx -o - -emit-llvm %s | \
 // RUN: FileCheck %s -check-prefix=AARCH64-MACHO
 // AARCH64-MACHO: target datalayout = "e-m:o-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-n32:64-S128-Fn32-ni:1"

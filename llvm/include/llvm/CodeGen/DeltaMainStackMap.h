@@ -12,10 +12,8 @@
 // call site, only the symmetric difference of its stack-slot set against that
 // base state.
 //
-// This format is emitted by KotlinNativeGCPrinter (registered for the
-// "kotlin-native" GC strategy, see llvm/lib/IR/BuiltinGCs.cpp) via
-// DeltaMainStackMapEncoder, and consumed by the Kotlin/Native runtime GC
-// (kotlin-native/runtime/src/gc/common/cpp/stackmap/DeltaMainStackMap.*).
+// KotlinNativeGCPrinter emits this format for the "kotlin-native" GC
+// strategy. The Kotlin/Native runtime reads it.
 //
 //===----------------------------------------------------------------------===//
 
@@ -50,8 +48,7 @@ struct State {
   /// Live stack slots holding a pointer to GC roots.
   std::vector<Location> IndirectSlots;
 
-  /// Addresses of whole Kotlin stack objects, each beginning with ObjHeader.
-  /// Unlike IndirectSlots, these addresses must not be dereferenced as slots.
+  /// Addresses of stack objects, not of slots holding references.
   std::vector<Location> DirectSlots;
 };
 
